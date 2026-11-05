@@ -1,9 +1,8 @@
 
 import os
+import time
 
 from google import genai
-
-import time
 from google.genai import errors
 
 
@@ -22,27 +21,28 @@ def generate_response(prompt: str) -> str:
         )
 
     with genai.Client(api_key=api_key) as client:
-        result = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=prompt,
-        )
+        for attempt in range(3):
+            try:
+                result = client.models.generate_content(
+                    model=MODEL_NAME,
+                    contents=prompt,
+                )
 
-    if not result.text:
-        raise RuntimeError(
-            "Gemini returned no text"
-        )
+                if not result.text:
+                    raise RuntimeError(
+                        "Gemini returned no text"
+                    )
 
-    return result.text
+                return result.text
 
-def call_with_retry(client, model, prompt):
-    for attempt in range(3):
-        try:
-            return client.models.generate_content(
-                model=model,
-                contents=prompt,
-            )
-        except errors.ServerError as exc:
-            if exc.code != 503 or attempt == 2:
-                raise
+            except errors.ServerError as exc:
+                if exc.code != 503 or attempt == 2:
+                    raise
 
-            time.sleep(2 ** attempt)
+                wait_seconds = 2 ** attempt
+
+                print(
+                    "Gemini temporarily unavailable. "
+                    f"Retrying in {wait_seconds}s..."
+                )
+                time.sleep(wait_seconds)
