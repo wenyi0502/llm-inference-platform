@@ -7,7 +7,7 @@ from google.genai import types
 
 MODEL_NAME = os.getenv(
     "GEMINI_MODEL",
-    "gemini-3-flash",
+    "gemini-3-flash-preview",
 )
 
 
