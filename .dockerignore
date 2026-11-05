@@ -1,0 +1,12 @@
+
+.git
+.github
+.venv
+__pycache__
+.pytest_cache
+*.pyc
+.env
+.env.*
+test_*.py
+smoke_test_*.py
+check_models.py
