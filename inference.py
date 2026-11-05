@@ -1,14 +1,13 @@
 
 import os
-import time
 
 from google import genai
-from google.genai import errors
+from google.genai import types
 
 
 MODEL_NAME = os.getenv(
     "GEMINI_MODEL",
-    "gemini-flash-latest",
+    "gemini-2.5-flash-lite",
 )
 
 
@@ -20,29 +19,28 @@ def generate_response(prompt: str) -> str:
             "GEMINI_API_KEY is not configured"
         )
 
-    with genai.Client(api_key=api_key) as client:
-        for attempt in range(3):
-            try:
-                result = client.models.generate_content(
-                    model=MODEL_NAME,
-                    contents=prompt,
-                )
+    http_options = types.HttpOptions(
+        timeout=30000,
+        retry_options=types.HttpRetryOptions(
+            attempts=2,
+            initial_delay=1,
+            max_delay=2,
+            http_status_codes=[503],
+        ),
+    )
 
-                if not result.text:
-                    raise RuntimeError(
-                        "Gemini returned no text"
-                    )
+    with genai.Client(
+        api_key=api_key,
+        http_options=http_options,
+    ) as client:
+        result = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+        )
 
-                return result.text
+    if not result.text:
+        raise RuntimeError(
+            "Gemini returned no text"
+        )
 
-            except errors.ServerError as exc:
-                if exc.code != 503 or attempt == 2:
-                    raise
-
-                wait_seconds = 2 ** attempt
-
-                print(
-                    "Gemini temporarily unavailable. "
-                    f"Retrying in {wait_seconds}s..."
-                )
-                time.sleep(wait_seconds)
+    return result.text
