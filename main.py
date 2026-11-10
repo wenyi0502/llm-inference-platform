@@ -8,6 +8,15 @@ from pydantic import BaseModel
 
 import inference
 
+from fastapi import File, UploadFile
+
+from document_service import (
+    DocumentError,
+    MAX_FILE_SIZE,
+    extract_document,
+)
+
+
 
 app = FastAPI(title="Personal AI Inference API")
 
@@ -88,3 +97,34 @@ def predict(request: PredictRequest):
         "response": response,
         "latency_ms": round(latency_ms, 3),
     }
+    
+@app.post("/documents/extract")
+async def extract_uploaded_document(
+    file: UploadFile = File(...),
+):
+    filename = file.filename or ""
+
+    # Read at most 5 MB + 1 byte.
+    content = await file.read(MAX_FILE_SIZE + 1)
+
+    try:
+        text = extract_document(
+            filename=filename,
+            content=content,
+        )
+
+    except DocumentError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    finally:
+        await file.close()
+
+    return {
+        "filename": filename,
+        "characters": len(text),
+        "text": text,
+    }
+
