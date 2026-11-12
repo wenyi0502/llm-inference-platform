@@ -205,5 +205,98 @@
   });
 </script>
 
+<!-- Document Q&A -->
+<section id="documentQa" style="margin-top: 32px;">
+  <h2>Ask Your Document</h2>
+  <p>
+    Upload a PDF or TXT file and ask a question
+    about its content.
+  </p>
+
+  <form id="qaForm">
+    <label for="qaFile">Upload Document</label>
+    <input
+      type="file"
+      id="qaFile"
+      accept=".pdf,.txt"
+      required
+    >
+
+    <label for="qaQuestion">Your Question</label>
+    <textarea
+      id="qaQuestion"
+      placeholder="What are the key findings?"
+      required
+    ></textarea>
+
+    <button type="submit" id="qaButton">
+      Get Answer
+    </button>
+  </form>
+
+  <div id="qaResult" aria-live="polite"></div>
+</section>
+
+<script>
+const qaForm = document.getElementById("qaForm");
+const qaButton = document.getElementById("qaButton");
+const qaResult = document.getElementById("qaResult");
+
+qaForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  const file = document.getElementById("qaFile").files[0];
+  const question = document
+    .getElementById("qaQuestion")
+    .value.trim();
+
+  if (!file || !question) {
+    qaResult.textContent =
+      "Please select a document and enter a question.";
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    qaResult.textContent =
+      "File size must not exceed 5 MB.";
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("question", question);
+
+  qaButton.disabled = true;
+  qaButton.textContent = "Processing...";
+  qaResult.textContent = "Generating answer...";
+
+  try {
+    const response = await fetch("/documents/ask", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        typeof data.detail === "string"
+          ? data.detail
+          : "Unable to process the document."
+      );
+    }
+
+    qaResult.textContent = data.answer;
+
+  } catch (error) {
+    qaResult.textContent = "Error: " + error.message;
+
+  } finally {
+    qaButton.disabled = false;
+    qaButton.textContent = "Get Answer";
+  }
+});
+</script>
+
 </body>
 </html>
