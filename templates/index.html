@@ -1,0 +1,209 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+  <title>AI Document Assistant</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f5f7fb;
+      color: #1e293b;
+    }
+
+    header {
+      background: #1e293b;
+      color: white;
+      padding: 24px;
+      text-align: center;
+    }
+
+    main {
+      max-width: 760px;
+      margin: 48px auto;
+      padding: 0 20px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 4px 20px
+        rgba(0, 0, 0, 0.06);
+    }
+
+    h2 {
+      margin-top: 0;
+    }
+
+    .upload-area {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      padding: 36px 20px;
+      text-align: center;
+      background: #f8fafc;
+    }
+
+    input[type="file"] {
+      max-width: 100%;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 20px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+
+    #result {
+      margin-top: 24px;
+      padding: 20px;
+      background: #f1f5f9;
+      border-radius: 10px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .note {
+      color: #64748b;
+      font-size: 14px;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>AI Document Assistant</h1>
+  <p>Upload. Analyze. Understand.</p>
+</header>
+
+<main>
+  <section class="card">
+
+    <h2>AI 文件摘要</h2>
+
+    <p>
+      上傳 PDF 或 TXT 文件，
+      讓 Gemini AI 自動整理重點。
+    </p>
+
+    <div class="upload-area">
+      <p>選擇你的文件</p>
+
+      <input
+        type="file"
+        id="document"
+        accept=".pdf,.txt"
+      >
+
+      <p class="note">
+        支援 PDF / TXT，最大 5 MB
+      </p>
+    </div>
+
+    <button id="summarizeBtn" disabled>
+      產生 AI 摘要
+    </button>
+
+    <div id="result" class="hidden"
+         role="status" aria-live="polite">
+    </div>
+
+  </section>
+</main>
+
+<script>
+  const fileInput =
+    document.getElementById("document");
+
+  const button =
+    document.getElementById("summarizeBtn");
+
+  const result =
+    document.getElementById("result");
+
+  fileInput.addEventListener("change", () => {
+    button.disabled = !fileInput.files.length;
+    result.classList.add("hidden");
+  });
+
+  button.addEventListener("click", async () => {
+    const file = fileInput.files[0];
+
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      result.textContent = "檔案不能超過 5 MB";
+      result.classList.remove("hidden");
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "AI 正在產生摘要...";
+    result.classList.remove("hidden");
+    result.textContent = "處理中，請稍候...";
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+      const response = await fetch(
+        "/documents/summarize",
+        {
+          method: "POST",
+          body: formData
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "摘要失敗，請稍後再試"
+        );
+      }
+
+      result.textContent =
+        "文件：" + data.filename + "\n\n" +
+        "摘要：\n" + data.summary + "\n\n" +
+        "AI 處理時間：" +
+        (data.latency_ms / 1000).toFixed(2) +
+        " 秒";
+
+    } catch (error) {
+      result.textContent =
+        "發生錯誤：" + error.message;
+    } finally {
+      button.disabled = false;
+      button.textContent = "產生 AI 摘要";
+    }
+  });
+</script>
+
+</body>
+</html>
