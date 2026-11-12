@@ -12,8 +12,6 @@ RUN pip install --no-cache-dir \
 
 COPY main.py inference.py document_service.py ./
 
-COPY templates/ ./templates/
-
 ENV PYTHONUNBUFFERED=1
 ENV PORT=8080
 
