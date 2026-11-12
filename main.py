@@ -3,12 +3,14 @@ import json
 import logging
 import time
 
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
+from fastapi import File, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import inference
-
-from fastapi import File, UploadFile
 
 from document_service import (
     DocumentError,
@@ -16,9 +18,6 @@ from document_service import (
     extract_document,
 )
 
-from pathlib import Path
-
-from fastapi.responses import FileResponse
 
 
 app = FastAPI(title="Personal AI Inference API")
@@ -190,3 +189,10 @@ async def summarize_document(
         "summary": summary,
         "latency_ms": latency_ms,
     }
+BASE_DIR = Path(__file__).resolve().parent
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(
+        BASE_DIR / "templates" / "index.html"
+    )
