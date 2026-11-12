@@ -128,3 +128,53 @@ async def extract_uploaded_document(
         "text": text,
     }
 
+
+@app.post("/documents/summarize")
+async def summarize_document(
+    file: UploadFile = File(...),
+):
+    filename = file.filename or ""
+    content = await file.read(MAX_FILE_SIZE + 1)
+    await file.close()
+
+    try:
+        text = extract_document(filename, content)
+    except DocumentError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=str(exc),
+        ) from exc
+
+    prompt = (
+        "請用繁體中文摘要以下文件，"
+        "列出三到五個重點，"
+        "並提供一段簡短總結。\n\n"
+        f"文件內容：\n{text}"
+    )
+
+    start = time.perf_counter()
+
+    try:
+        summary = inference.generate_response(prompt)
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="AI inference unavailable",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="AI provider request failed",
+        ) from exc
+
+    latency_ms = round(
+        (time.perf_counter() - start) * 1000,
+        3,
+    )
+
+    return {
+        "filename": filename,
+        "characters": len(text),
+        "summary": summary,
+        "latency_ms": latency_ms,
+    }
