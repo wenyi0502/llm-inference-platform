@@ -189,10 +189,3 @@ async def summarize_document(
         "summary": summary,
         "latency_ms": latency_ms,
     }
-BASE_DIR = Path(__file__).resolve().parent
-
-@app.get("/", include_in_schema=False)
-def home():
-    return FileResponse(
-        BASE_DIR / "templates" / "index.html"
-    )
