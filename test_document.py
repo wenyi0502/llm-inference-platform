@@ -303,3 +303,10 @@ def test_summarize_provider_error():
         == "AI provider request failed"
     )
 
+
+def test_homepage():
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "AI Document Assistant" in response.text
+    assert "summarizeBtn" in response.text
