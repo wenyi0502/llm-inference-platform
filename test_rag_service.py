@@ -4,10 +4,17 @@ import pytest
 from rag_service import chunk_text
 
 
+
 def test_short_text():
-    chunks = chunk_text("Hello world", chunk_size=100)
+    chunks = chunk_text(
+        "Hello world",
+        chunk_size=100,
+        overlap=20,
+    )
+
     assert len(chunks) == 1
     assert chunks[0].text == "Hello world"
+
 
 
 def test_long_text():
