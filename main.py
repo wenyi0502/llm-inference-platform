@@ -413,8 +413,19 @@ Question:
         (time.perf_counter() - start) * 1000,
         3,
     )
-
     # Step 6: Return answer and retrieved sources.
+    insufficient_information = (
+        "The document does not contain enough "
+        "information to answer this question."
+    )
+
+    if answer.strip().strip('"').rstrip(".").casefold() == (
+        insufficient_information.rstrip(".").casefold()
+    ):
+        supporting_chunks = []
+    else:
+        supporting_chunks = relevant_chunks
+
     return {
         "filename": filename,
         "question": question,
@@ -426,7 +437,7 @@ Question:
                 "start": chunk.start,
                 "end": chunk.end,
             }
-            for chunk in relevant_chunks
+            for chunk in supporting_chunks
         ],
         "latency_ms": latency_ms,
     }
