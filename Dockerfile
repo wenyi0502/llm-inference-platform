@@ -10,7 +10,7 @@ COPY templates/ ./templates/
 RUN pip install --no-cache-dir \
     -r requirements.txt
 
-COPY main.py inference.py document_service.py ./
+COPY main.py inference.py document_service.py rag_service.py retrieval_service.py ./
 
 ENV PYTHONUNBUFFERED=1
 ENV PORT=8080
