@@ -32,3 +32,23 @@ Deployed on Google Cloud Run with authentication required.
 ## Repository
 
 https://github.com/wenyi0502/llm-inference-platform
+
+## System Architecture
+
+```mermaid
+graph TD
+    A[User / Web UI] --> B[FastAPI on Cloud Run]
+    B --> C[PDF / TXT Extraction]
+    C --> D[Text Chunking]
+    D --> E[Keyword Retrieval]
+    E --> F[Context and Prompt]
+    F --> G[Google Gemini]
+    H[Secret Manager] --> B
+    G --> I[AI Answer]
+    E --> J[Source References]
+    I --> K[Web UI Results]
+    J --> K
+```
+
+
+
