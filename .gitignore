@@ -1,6 +1,27 @@
-
+# Python
 .venv/
+venv/
 __pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
 
-.venv/
-__pycache__/
+# Environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
