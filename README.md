@@ -179,3 +179,18 @@ overlap 200 characters, 100 iterations per size.
     python benchmark_chunking.py
     python benchmark_retrieval.py
 
+
+## Demo
+
+### Web Interface
+
+![Web Interface](.github/docs/images/web-interface.png)
+
+### Document Summarization
+
+![Document Summary](.github/docs/images/document-summary.png)
+
+### RAG Question Answering
+
+![RAG Question Answering](.github/docs/images/rag-qa.png)
+
