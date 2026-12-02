@@ -1,5 +1,5 @@
-
 import os
+import sys
 import time
 
 from inference import generate_response
@@ -7,9 +7,11 @@ from inference import generate_response
 
 def main():
     if not os.getenv("GEMINI_API_KEY"):
-        raise RuntimeError(
-            "GEMINI_API_KEY is missing"
+        print(
+            "GEMINI_API_KEY is not configured",
+            file=sys.stderr,
         )
+        return 1
 
     prompt = "Reply with exactly: GEMINI_OK"
 
@@ -17,26 +19,39 @@ def main():
 
     start = time.perf_counter()
 
-    result = generate_response(prompt)
+    try:
+        result = generate_response(prompt)
+    except Exception:
+        print(
+            "Gemini API request failed",
+            file=sys.stderr,
+        )
+        return 1
 
     latency_ms = (
         time.perf_counter() - start
     ) * 1000
 
     if not isinstance(result, str):
-        raise RuntimeError(
-            "Gemini response is not text"
+        print(
+            "Invalid response type",
+            file=sys.stderr,
         )
+        return 1
 
-    if not result.strip():
-        raise RuntimeError(
-            "Gemini response is empty"
+    if result.strip() != "GEMINI_OK":
+        print(
+            "Response validation failed",
+            file=sys.stderr,
         )
+        return 1
 
     print("Gemini API call succeeded")
     print(f"Latency: {latency_ms:.2f} ms")
     print("Response validated successfully")
 
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
