@@ -26,7 +26,82 @@ from document_service import (
 
 
 
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from demo_auth import (
+    demo_auth_enabled,
+    valid_demo_credentials,
+)
+
+from demo_rate_limit import (
+    login_limiter,
+    ai_minute_limiter,
+    ai_daily_limiter,
+)
+
+AI_ENDPOINTS = {
+    "/predict",
+    "/documents/summarize",
+    "/documents/ask",
+    "/documents/ask-rag",
+}
+
 app = FastAPI(title="Personal AI Inference API")
+
+
+@app.middleware("http")
+async def demo_auth_middleware(request: Request, call_next):
+    if not demo_auth_enabled():
+        return await call_next(request)
+
+    if request.url.path == "/health":
+        return await call_next(request)
+
+    if not valid_demo_credentials(
+        request.headers.get("Authorization")
+    ):
+        if not login_limiter.allow():
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many login attempts"},
+                headers={"Retry-After": "60",
+                         "Cache-Control": "no-store"},
+            )
+
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Demo authentication required"},
+            headers={
+                "WWW-Authenticate": 'Basic realm="RAG Demo", charset="UTF-8"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    if (
+        request.method == "POST"
+        and request.url.path.rstrip("/") in AI_ENDPOINTS
+    ):
+        if not ai_minute_limiter.allow():
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "AI request rate exceeded"},
+                headers={"Retry-After": "60",
+                         "Cache-Control": "no-store"},
+            )
+
+        if not ai_daily_limiter.allow():
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Demo usage limit reached"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 
 BASE_DIR = Path(__file__).resolve().parent
 
