@@ -65,7 +65,10 @@ def client(monkeypatch):
         lambda prompt: "Mock AI response",
     )
 
-    return TestClient(main.app)
+    return TestClient(
+        main.app,
+        headers={"X-CSRF-Protection": "1"},
+    )
 
 
 def test_login_rate_limit(client):

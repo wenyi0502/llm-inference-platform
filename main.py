@@ -78,6 +78,23 @@ async def demo_auth_middleware(request: Request, call_next):
             },
         )
 
+    # CSRF protection for authenticated demo requests
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("Origin")
+        allowed_origins = {
+            "https://rag-document-assistant-702839360047.asia-east1.run.app"
+        }
+
+        if (
+            request.headers.get("X-CSRF-Protection") != "1"
+            or (origin is not None and origin not in allowed_origins)
+        ):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "CSRF validation failed"},
+                headers={"Cache-Control": "no-store"},
+            )
+
     if (
         request.method == "POST"
         and request.url.path.rstrip("/") in AI_ENDPOINTS
