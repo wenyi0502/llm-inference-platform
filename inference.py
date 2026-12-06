@@ -11,6 +11,9 @@ MODEL_NAME = os.getenv(
 )
 
 
+MAX_OUTPUT_TOKENS = 2048
+
+
 def generate_response(prompt: str) -> str:
     api_key = os.getenv("GEMINI_API_KEY")
 
@@ -36,6 +39,9 @@ def generate_response(prompt: str) -> str:
         result = client.models.generate_content(
             model=MODEL_NAME,
             contents=prompt,
+            config=types.GenerateContentConfig(
+                max_output_tokens=MAX_OUTPUT_TOKENS,
+            ),
         )
 
     if not result.text:

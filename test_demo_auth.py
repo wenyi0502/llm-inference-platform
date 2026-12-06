@@ -9,6 +9,8 @@ from demo_rate_limit import RateLimiter
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("DEMO_AUTH_ENABLED", "true")
+    monkeypatch.setenv("DEMO_QUOTA_BACKEND", "memory")
+    monkeypatch.delenv("K_SERVICE", raising=False)
     monkeypatch.setenv("DEMO_PASSWORD", "test-only-password")
     monkeypatch.setattr(
         main, "login_limiter", RateLimiter(10, 60)
