@@ -2,6 +2,20 @@
 
 An AI-powered document assistant built with Python, FastAPI, and Google Gemini, deployed on Google Cloud Run.
 
+## Live Demo
+
+**Version: v1.1.0 Secure Public Demo**
+
+[Open RAG Document Assistant](https://rag-document-assistant-702839360047.asia-east1.run.app)
+
+- Region: asia-east1 (Taiwan)
+- Access: HTTP Basic Authentication
+- Username: demo
+- Password: available from the project owner
+- Shared daily AI quota: 50 requests
+
+Please use non-sensitive sample documents only.
+
 ## Features
 
 - PDF and TXT document upload
@@ -17,11 +31,50 @@ An AI-powered document assistant built with Python, FastAPI, and Google Gemini, 
 - Keyword-based RAG
 - Google Cloud Run
 - Google Secret Manager
+- Google Cloud Firestore
 - Docker / Pytest / GitHub Actions
 
 ## Deployment
 
-Deployed on Google Cloud Run with authentication required.
+The public demo runs on Google Cloud Run with application-level HTTP Basic Authentication. The original private service remains separate.
+
+## Security and Cost Controls
+
+| Control | Implementation |
+|---|---|
+| Authentication | HTTP Basic Auth over HTTPS |
+| Secrets | Google Secret Manager |
+| CSRF | Custom header and origin validation |
+| Login rate limit | Failed login response throttling after 10 failures/min per instance |
+| AI rate limit | 5 requests/min per instance |
+| Daily AI quota | 50 shared requests |
+| Quota persistence | Firestore atomic transactions |
+| Quota timezone | Asia/Taipei |
+| Runtime identity | Dedicated service account |
+| Prompt limit | 4,000 characters |
+| Question limit | 1,000 characters |
+| Output limit | 2,048 tokens |
+| Document size | 5 MiB |
+| Extracted text limit | 100,000 characters |
+| Failure handling | Fail-closed |
+| Service max instances | 1 |
+| Revision max instances | 1 |
+
+The daily quota persists across container restarts.
+AI requests are rejected when the quota backend is unavailable.
+Request quotas are not hard billing caps.
+
+## Known Limitations
+
+- Single-document, keyword-based RAG.
+- Shared demo credentials.
+- Instance-local rate limiting.
+- Request quotas are not hard billing caps.
+- Provider retries may generate additional API calls.
+- High-concurrency testing is pending.
+- API key restrictions require further review.
+- Resource-exhaustion testing is pending.
+- Prompt injection remains a residual risk.
 
 ## Future Improvements
 
@@ -37,55 +90,53 @@ https://github.com/wenyi0502/llm-inference-platform
 
 ```mermaid
 graph TD
-    A[User / Web UI] --> B[FastAPI on Cloud Run]
-    B --> C[PDF / TXT Extraction]
-    C --> D[Text Chunking]
-    D --> E[Keyword Retrieval]
-    E --> F[Context and Prompt]
-    F --> G[Google Gemini]
-    H[Secret Manager] --> B
-    G --> I[AI Answer]
-    E --> J[Source References]
-    I --> K[Web UI Results]
-    J --> K
+    A[Browser] --> B[Cloud Run]
+    B --> C[Basic Authentication]
+    C --> D[CSRF and Rate Limit]
+    D --> E[Firestore Quota]
+    E --> F[FastAPI]
+    F --> G[RAG Pipeline]
+    G --> H[Google Gemini]
+    F --> H
+    I[Secret Manager] -.-> F
+    J[Runtime Service Account] -.-> I
+    J -.-> E
 ```
-
-
-
 
 ## Automated Testing
 
-The project includes 48 automated tests across
-seven test modules.
-
-| Test Module | Tests | Status |
+| Test Category | Tests | Status |
 |---|---:|---|
-| Document Processing | 13 | Passed |
-| Document Q&A | 7 | Passed |
-| Core API | 6 | Passed |
-| RAG API | 6 | Passed |
-| Text Chunking | 6 | Passed |
-| Keyword Retrieval | 6 | Passed |
-| Web UI | 4 | Passed |
-| Total | 48 | Passed |
+| Original regression tests | 48 | Passed |
+| Demo authentication | 15 | Passed |
+| Rate limiting | 7 | Passed |
+| CSRF protection | 14 | Passed |
+| Firestore quota logic | 16 | Passed |
+| Quota middleware | 12 | Passed |
+| AI input and output limits | 13 | Passed |
+| Fail-closed authentication | 11 | Passed |
+| Total | 136 | Passed |
 
 ### Test Results
 
-- Pass rate: 100% (48/48)
+- Pass rate: 100% (136/136)
 - Failed tests: 0
-- Execution time: 3.05 seconds
-- Python: 3.12.3
-- Pytest: 9.2.0
+- Execution time: 3.39 seconds
 - Environment: Google Cloud Shell (Linux)
 - Known warning: Starlette TestClient deprecation
+
+Firestore unit tests use mocked transactions.
+Live Firestore persistence was validated separately.
 
 Run the test suite locally:
 
     python -m pip install -r requirements.txt
-    python -m pytest -v
-
+    DEMO_AUTH_ENABLED=false DEMO_QUOTA_BACKEND=memory python -m pytest -v
 
 ## Performance Benchmarks
+
+> Historical v1.0.0 baseline measurements.
+> Benchmarks have not been repeated for v1.1.0.
 
 Benchmarks were conducted using Google Cloud Shell
 and an authenticated Google Cloud Run deployment.

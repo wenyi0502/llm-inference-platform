@@ -1,5 +1,13 @@
 
 import json
+import os
+
+from starlette.concurrency import run_in_threadpool
+
+from demo_quota import (
+    allow_daily_request,
+    QuotaUnavailableError,
+)
 import logging
 import time
 
@@ -26,7 +34,147 @@ from document_service import (
 
 
 
+from fastapi import Request
+from fastapi.responses import JSONResponse
+
+from demo_auth import (
+    demo_auth_enabled,
+    valid_demo_credentials,
+)
+
+from demo_rate_limit import (
+    login_limiter,
+    ai_minute_limiter,
+    ai_daily_limiter,
+)
+
+AI_ENDPOINTS = {
+    "/predict",
+    "/documents/summarize",
+    "/documents/ask",
+    "/documents/ask-rag",
+}
+
 app = FastAPI(title="Personal AI Inference API")
+
+
+@app.middleware("http")
+async def demo_auth_middleware(request: Request, call_next):
+    if request.url.path == "/health":
+        return await call_next(request)
+
+    # Fail closed if the public demo is misconfigured.
+    if os.getenv("K_SERVICE") == "rag-document-assistant":
+        if (
+            not demo_auth_enabled()
+            or not os.getenv("DEMO_PASSWORD", "").strip()
+        ):
+            logging.getLogger("ai_inference").error(
+                "Demo authentication configuration unavailable"
+            )
+
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "Demo authentication unavailable"
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+    if not demo_auth_enabled():
+        return await call_next(request)
+
+    if not valid_demo_credentials(
+        request.headers.get("Authorization")
+    ):
+        if not login_limiter.allow():
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Too many login attempts"},
+                headers={"Retry-After": "60",
+                         "Cache-Control": "no-store"},
+            )
+
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Demo authentication required"},
+            headers={
+                "WWW-Authenticate": 'Basic realm="RAG Demo", charset="UTF-8"',
+                "Cache-Control": "no-store",
+            },
+        )
+
+    # CSRF protection for authenticated demo requests
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        origin = request.headers.get("Origin")
+        allowed_origins = {
+            "https://rag-document-assistant-702839360047.asia-east1.run.app"
+        }
+
+        if (
+            request.headers.get("X-CSRF-Protection") != "1"
+            or (origin is not None and origin not in allowed_origins)
+        ):
+            return JSONResponse(
+                status_code=403,
+                content={"detail": "CSRF validation failed"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+    if (
+        request.method == "POST"
+        and request.url.path.rstrip("/") in AI_ENDPOINTS
+    ):
+        if not ai_minute_limiter.allow():
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "AI request rate exceeded"},
+                headers={"Retry-After": "60",
+                         "Cache-Control": "no-store"},
+            )
+
+        try:
+            backend = os.getenv(
+                "DEMO_QUOTA_BACKEND",
+                "firestore",
+            )
+
+            if backend == "firestore":
+                daily_allowed = await run_in_threadpool(
+                    allow_daily_request
+                )
+            elif backend == "memory" and not os.getenv("K_SERVICE"):
+                daily_allowed = ai_daily_limiter.allow()
+            else:
+                raise QuotaUnavailableError(
+                    "Invalid quota backend"
+                )
+
+        except QuotaUnavailableError:
+            logging.getLogger("ai_inference").warning(
+                "Daily quota service unavailable"
+            )
+
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": "Daily quota service unavailable"
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+
+        if not daily_allowed:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Demo usage limit reached"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -46,6 +194,10 @@ if not logger.handlers:
     logger.addHandler(handler)
 
 logger.propagate = False
+
+
+MAX_PROMPT_LENGTH = 4000
+MAX_QUESTION_LENGTH = 1000
 
 
 class PredictRequest(BaseModel):
@@ -72,6 +224,12 @@ def health():
 
 @app.post("/predict")
 def predict(request: PredictRequest):
+    if len(request.prompt) > MAX_PROMPT_LENGTH:
+        raise HTTPException(
+            status_code=400,
+            detail="Prompt exceeds 4000 characters",
+        )
+
     start = time.perf_counter()
 
     try:
@@ -202,6 +360,13 @@ async def ask_document(
     file: UploadFile = File(...),
     question: str = Form(...),
 ):
+    if len(question) > MAX_QUESTION_LENGTH:
+        await file.close()
+        raise HTTPException(
+            status_code=400,
+            detail="Question exceeds 1000 characters",
+        )
+
     question = question.strip()
 
     if not question:
@@ -297,6 +462,13 @@ async def ask_document_rag(
     file: UploadFile = File(...),
     question: str = Form(...),
 ):
+    if len(question) > MAX_QUESTION_LENGTH:
+        await file.close()
+        raise HTTPException(
+            status_code=400,
+            detail="Question exceeds 1000 characters",
+        )
+
     question = question.strip()
 
     if not question:
